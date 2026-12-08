@@ -6,12 +6,14 @@ C-Ring-Buffer uses a fixed-size circular buffer to store and retrieve bytes effi
 
 The implementation uses head and tail indices to manage read and write operations without moving existing data.
 
+The library follows a simple FIFO (First In, First Out) approach and is designed for embedded systems and resource-constrained environments.
+
 ## 2. Data Structure
 
-The RingBuffer structure contains:
+The `RingBuffer` structure contains:
 
-- **buffer:** Pointer to the storage area.
-- **capacity:** Maximum number of bytes.
+- **buffer:** Pointer to the caller-provided storage area.
+- **capacity:** Maximum number of bytes the buffer can store.
 - **head:** Index of the next write position.
 - **tail:** Index of the next read position.
 - **count:** Number of currently stored bytes.
@@ -24,6 +26,7 @@ The buffer follows FIFO (First In, First Out) behaviour.
 - Existing bytes are retrieved from the tail position.
 - Both indices wrap around when reaching the buffer capacity.
 - The count field distinguishes between empty and full states.
+- The implementation uses modulo arithmetic to manage circular indexing.
 
 ## 4. Full Buffer Policy
 
@@ -45,16 +48,27 @@ This approach provides predictable memory usage, which is important in embedded 
 
 Operations return boolean status values to indicate success or failure.
 
-Invalid pointers, empty buffers, and full buffers are handled explicitly.
+The implementation handles:
+
+- NULL pointers.
+- Zero-capacity initialisation.
+- Attempts to write to a full buffer.
+- Attempts to read from an empty buffer.
+- Invalid operation arguments.
+
+The `rb_count()` function returns zero when given an invalid buffer pointer or an uninitialised buffer.
 
 ## 7. Interrupt Safety Considerations
 
-The initial implementation is designed around a single-producer, single-consumer usage model.
+The library may be used in a single-producer, single-consumer (SPSC) application model.
 
-In an embedded UART application, an interrupt may produce incoming bytes while the main application consumes them.
-The use of volatile alone does not guarantee atomicity or safe concurrent access.
+For example, an interrupt service routine may produce incoming bytes while the main application consumes them.
 
-Platform-specific synchronisation and appropriate memory-ordering considerations may be required.
+However, the current implementation does not provide built-in thread or interrupt synchronisation.
+
+The use of `volatile` alone does not guarantee atomicity or safe concurrent access.
+
+Platform-specific synchronisation and appropriate memory-ordering mechanisms may therefore be required.
 
 ## 8. UART Application
 
@@ -62,4 +76,4 @@ A UART receive interrupt can place incoming bytes into the ring buffer.
 
 The main application can retrieve and process these bytes independently.
 
-This separates data reception from data processing.
+This separates data reception from data processing and can help simplify embedded communication workflows.
