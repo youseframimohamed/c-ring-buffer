@@ -1,7 +1,31 @@
 #include "ring_buffer.h"
 
 /*
+ * Validate the internal state of the ring buffer.
+ */
+static bool rb_is_valid(const RingBuffer *rb)
+{
+    if (rb == NULL || rb->buffer == NULL || rb->capacity == 0)
+    {
+        return false;
+    }
+
+    if (rb->head >= rb->capacity ||
+        rb->tail >= rb->capacity ||
+        rb->count > rb->capacity)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+
+/*
  * Initialise the ring buffer.
+ *
+ * The storage memory is provided by the caller
+ * and must remain valid while the buffer is in use.
  */
 bool rb_init(
     RingBuffer *rb,
@@ -33,15 +57,7 @@ bool rb_put(
     uint8_t data
 )
 {
-    if (rb == NULL || rb->buffer == NULL)
-    {
-        return false;
-    }
-
-    if (rb->capacity == 0 ||
-        rb->head >= rb->capacity ||
-        rb->tail >= rb->capacity ||
-        rb->count > rb->capacity)
+    if (!rb_is_valid(rb))
     {
         return false;
     }
@@ -69,15 +85,7 @@ bool rb_get(
     uint8_t *data
 )
 {
-    if (rb == NULL || rb->buffer == NULL || data == NULL)
-    {
-        return false;
-    }
-
-    if (rb->capacity == 0 ||
-        rb->head >= rb->capacity ||
-        rb->tail >= rb->capacity ||
-        rb->count > rb->capacity)
+    if (!rb_is_valid(rb) || data == NULL)
     {
         return false;
     }
@@ -104,7 +112,7 @@ bool rb_is_empty(
     const RingBuffer *rb
 )
 {
-    if (rb == NULL || rb->buffer == NULL || rb->capacity == 0)
+    if (!rb_is_valid(rb))
     {
         return false;
     }
@@ -120,7 +128,7 @@ bool rb_is_full(
     const RingBuffer *rb
 )
 {
-    if (rb == NULL || rb->buffer == NULL || rb->capacity == 0)
+    if (!rb_is_valid(rb))
     {
         return false;
     }
@@ -136,7 +144,7 @@ size_t rb_count(
     const RingBuffer *rb
 )
 {
-    if (rb == NULL || rb->buffer == NULL || rb->capacity == 0)
+    if (!rb_is_valid(rb))
     {
         return 0;
     }
