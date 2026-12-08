@@ -28,7 +28,28 @@ The buffer follows FIFO (First In, First Out) behaviour.
 - The count field distinguishes between empty and full states.
 - The implementation uses modulo arithmetic to manage circular indexing.
 
-## 4. Full Buffer Policy
+## 4. Ring Buffer Visualisation
+
+The following diagram illustrates the circular indexing mechanism:
+
+```text
+ Index:    0    1    2    3    4    5    6    7
+         +----+----+----+----+----+----+----+----+
+ Buffer: |    |    | D  | E  | F  |    |    |    |
+         +----+----+----+----+----+----+----+----+
+                    ^              ^
+                   tail           head
+
+                Next read      Next write
+```
+
+Both indices wrap around to the beginning when they reach the buffer capacity.
+
+The implementation uses modulo arithmetic:
+
+`index = (index + 1) % capacity`
+
+## 5. Full Buffer Policy
 
 The library uses a Reject Policy.
 
@@ -36,15 +57,57 @@ When the buffer is full, new data is rejected rather than overwriting existing d
 
 This prevents unread data from being silently lost.
 
-## 5. Memory Management
+## 6. Memory Management
 
 The library does not allocate memory dynamically.
 
 The caller provides the storage area and its capacity during initialisation.
 
+The provided storage must remain valid throughout the lifetime of the RingBuffer instance.
+
 This approach provides predictable memory usage, which is important in embedded systems.
 
-## 6. Error Handling
+## 7. Interrupt Safety
+
+The library does not provide built-in thread or interrupt synchronisation.
+
+Although a Single-Producer, Single-Consumer (SPSC) model may be used in an embedded application, the current implementation requires additional protection when accessed concurrently.
+
+For example:
+
+- The UART receive interrupt acts as the producer and calls `rb_put()`.
+- The main application acts as the consumer and calls `rb_get()`.
+- Both operations modify the shared `count` variable.
+- Concurrent access to `count` can cause lost updates or inconsistent buffer state.
+
+### Critical Section Requirements
+
+When using the current implementation between an ISR and the main application:
+
+- The main application must protect operations that access shared buffer state against interruption.
+- A critical section can temporarily disable the relevant interrupt while the main application performs a buffer operation.
+- The critical section must be implemented using platform-specific mechanisms.
+- All other concurrent access to the same buffer must also be appropriately protected.
+
+The `volatile` keyword alone does not guarantee atomicity, mutual exclusion, or safe concurrent access.
+
+The current implementation must not be considered inherently thread-safe or ISR-safe.
+
+Additional synchronisation is required when using multiple producers, multiple consumers, or multiple execution contexts.
+
+## 8. UART Application
+
+A UART receive interrupt can place incoming bytes into the ring buffer.
+
+The main application can retrieve and process these bytes independently.
+
+This separates data reception from data processing and can help simplify embedded communication workflows.
+
+The ring buffer must be initialised before enabling the UART receive interrupt.
+
+When using the current implementation, shared buffer access must follow the critical-section requirements described above.
+
+## 9. Error Handling
 
 Operations return boolean status values to indicate success or failure.
 
@@ -57,23 +120,3 @@ The implementation handles:
 - Invalid operation arguments.
 
 The `rb_count()` function returns zero when given an invalid buffer pointer or an uninitialised buffer.
-
-## 7. Interrupt Safety Considerations
-
-The library may be used in a single-producer, single-consumer (SPSC) application model.
-
-For example, an interrupt service routine may produce incoming bytes while the main application consumes them.
-
-However, the current implementation does not provide built-in thread or interrupt synchronisation.
-
-The use of `volatile` alone does not guarantee atomicity or safe concurrent access.
-
-Platform-specific synchronisation and appropriate memory-ordering mechanisms may therefore be required.
-
-## 8. UART Application
-
-A UART receive interrupt can place incoming bytes into the ring buffer.
-
-The main application can retrieve and process these bytes independently.
-
-This separates data reception from data processing and can help simplify embedded communication workflows.

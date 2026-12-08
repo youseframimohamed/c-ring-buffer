@@ -53,7 +53,8 @@ void test_put_get(void)
 }
 
 /*
- * Test empty and full states.
+ * Test empty and full states,
+ * including the reject policy.
  */
 void test_empty_full(void)
 {
@@ -72,17 +73,28 @@ void test_empty_full(void)
 
     assert(rb_is_full(&rb) == true);
     assert(rb_is_empty(&rb) == false);
+    assert(rb_count(&rb) == 3);
 
+    /* Reject new data when the buffer is full. */
     assert(rb_put(&rb, 4) == false);
 
-    assert(rb_get(&rb, &data) == true);
+    /* The buffer must remain full and unchanged. */
+    assert(rb_is_full(&rb) == true);
+    assert(rb_count(&rb) == 3);
 
-    assert(rb_is_full(&rb) == false);
+    /* Existing data must remain in FIFO order. */
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 1);
 
     assert(rb_get(&rb, &data) == true);
+    assert(data == 2);
+
     assert(rb_get(&rb, &data) == true);
+    assert(data == 3);
 
     assert(rb_is_empty(&rb) == true);
+    assert(rb_count(&rb) == 0);
+
     assert(rb_get(&rb, &data) == false);
 
     printf("test_empty_full: PASSED\n");
@@ -193,6 +205,8 @@ void test_single_capacity(void)
     assert(rb_is_full(&rb) == true);
 
     assert(rb_put(&rb, 200) == false);
+
+    assert(rb_count(&rb) == 1);
 
     assert(rb_get(&rb, &data) == true);
     assert(data == 100);

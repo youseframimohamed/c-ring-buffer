@@ -2,9 +2,12 @@
 
 A lightweight circular buffer library written in C, designed for embedded systems and resource-constrained environments.
 
+**Author:** Yousef Rami  
+**GitHub:** youseframimohamed
+
 ## Overview
 
-C-Ring-Buffer provides a fixed-size FIFO (First-In, First-Out) data structure for storing and retrieving 8-bit unsigned values.
+C-Ring-Buffer provides a fixed-size FIFO (First In, First Out) data structure for storing and retrieving 8-bit unsigned values.
 
 The library uses caller-provided storage and does not perform dynamic memory allocation, making it suitable for embedded applications where predictable memory usage is important.
 
@@ -19,6 +22,128 @@ The library uses caller-provided storage and does not perform dynamic memory all
 - Buffer occupancy tracking.
 - No dynamic memory allocation.
 - Input validation and basic error handling.
+- Reject policy when the buffer is full.
+
+## How It Works
+
+The ring buffer uses two indices to manage data:
+
+- `head`: Points to the next write position.
+- `tail`: Points to the next read position.
+
+The following diagram illustrates a buffer containing three bytes:
+
+```text
+ Index:    0    1    2    3    4    5    6    7
+         +----+----+----+----+----+----+----+----+
+ Buffer: |    |    | D  | E  | F  |    |    |    |
+         +----+----+----+----+----+----+----+----+
+                    ^              ^
+                   tail           head
+                Next read      Next write
+
+ When an index reaches the end of the buffer,
+ it wraps around to index 0.
+
+ Index update:
+ index = (index + 1) % capacity
+```
+
+## UART Receive Example
+
+A ring buffer can be used in embedded systems to handle UART reception efficiently.
+
+The UART receive interrupt acts as the producer, storing incoming bytes in the ring buffer. The main application acts as the consumer, retrieving and processing the received data.
+
+### Example
+
+```c
+#include "ring_buffer.h"
+
+#include <stdint.h>
+
+#define RX_BUFFER_SIZE 64
+
+static uint8_t rx_storage[RX_BUFFER_SIZE];
+static RingBuffer rx_buffer;
+
+/*
+ * Initialise the receive buffer.
+ * This must happen before enabling UART interrupts.
+ */
+void uart_rx_init(void)
+{
+    rb_init(
+        &rx_buffer,
+        rx_storage,
+        RX_BUFFER_SIZE
+    );
+}
+
+/*
+ * UART receive interrupt handler.
+ *
+ * UART_DATA_REGISTER is hardware-specific.
+ */
+void UART_RX_IRQHandler(void)
+{
+    uint8_t received_byte = UART_DATA_REGISTER;
+
+    /*
+     * Insert the received byte.
+     * The operation fails if the buffer is full.
+     */
+    (void)rb_put(&rx_buffer, received_byte);
+}
+
+/*
+ * Main application loop.
+ *
+ * The critical section must prevent the UART interrupt
+ * from accessing the ring buffer during rb_get().
+ */
+void uart_process_received_data(void)
+{
+    uint8_t received_byte;
+
+    while (1)
+    {
+        platform_enter_critical();
+
+        bool received = rb_get(
+            &rx_buffer,
+            &received_byte
+        );
+
+        platform_exit_critical();
+
+        if (received)
+        {
+            process_byte(received_byte);
+        }
+    }
+}
+```
+
+**Note:**
+
+- `UART_DATA_REGISTER` is a hardware-specific register.
+- `platform_enter_critical()` and `platform_exit_critical()` represent platform-specific interrupt protection functions.
+- `process_byte()` represents application-specific data processing.
+- The critical section protects access to the shared buffer state.
+- The receive buffer must be initialised before enabling UART interrupts.
+
+This example illustrates the application flow. The critical-section implementation depends on the target microcontroller and platform.
+
+## Full Buffer Policy
+
+The library uses a Reject Policy.
+
+When the buffer is full, `rb_put()` rejects the new byte and returns `false`.
+
+Existing unread data remains unchanged. The library never overwrites the oldest stored byte.
+
+This behaviour prevents silent data loss and allows the application to handle full-buffer conditions explicitly.
 
 ## Project Structure
 
@@ -37,7 +162,7 @@ c-ring-buffer/
 └── README.md
 ```
 
-## Requirements
+## Prerequisites
 
 - GCC compiler.
 - MinGW on Windows or GCC on Linux.
@@ -94,14 +219,16 @@ mingw32-make clean
 
 ## API
 
-| Function | Description |
-|---|---|
-| `rb_init()` | Initialise the ring buffer. |
-| `rb_put()` | Insert one byte into the buffer. |
-| `rb_get()` | Retrieve one byte from the buffer. |
-| `rb_is_empty()` | Check whether the buffer is empty. |
-| `rb_is_full()` | Check whether the buffer is full. |
-| `rb_count()` | Return the number of stored bytes. |
+| Function | Description | Return value |
+|---|---|---|
+| `rb_init()` | Initialise the ring buffer. | `true` on success; otherwise `false`. |
+| `rb_put()` | Insert one byte into the buffer. | `true` on success; `false` if invalid or full. |
+| `rb_get()` | Retrieve one byte from the buffer. | `true` on success; `false` if invalid or empty. |
+| `rb_is_empty()` | Check whether the buffer is empty. | `true` if empty; otherwise `false`. |
+| `rb_is_full()` | Check whether the buffer is full. | `true` if full; otherwise `false`. |
+| `rb_count()` | Return the number of stored bytes. | Current count; `0` if invalid. |
+
+For the state-checking functions, `false` may also indicate an invalid buffer.
 
 ## Testing
 
@@ -127,7 +254,3 @@ For further implementation details, see [DESIGN.md](DESIGN.md).
 ## Requirements Specification
 
 See [REQUIREMENTS.md](REQUIREMENTS.md) for the project's functional and non-functional requirements.
-
-## Licence
-
-This project is available under the MIT Licence.

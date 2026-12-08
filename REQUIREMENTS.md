@@ -28,6 +28,17 @@ The library must:
 - The buffer must use caller-provided storage.
 - The implementation must not dynamically allocate memory.
 
+### Full Buffer Policy
+
+The library must follow a Reject Policy.
+
+When the buffer is full:
+
+- `rb_put()` must return `false`.
+- The new byte must not be inserted.
+- Existing stored data must remain unchanged.
+- The oldest unread byte must never be overwritten.
+
 ## 4. Error Handling
 
 The library must handle:
@@ -61,6 +72,8 @@ Automated tests must cover:
 - Basic insertion and retrieval.
 - Empty buffer conditions.
 - Full buffer conditions.
+- Rejection of new data when the buffer is full.
+- Preservation of existing data after a rejected write.
 - FIFO behaviour.
 - Wrap-around behaviour.
 - Repeated read and write operations.
@@ -77,3 +90,21 @@ The project must provide a Makefile supporting:
 - Cleaning generated build files.
 
 The build process must use compiler warnings and the C99 standard.
+
+## 8. Interrupt Safety Considerations
+
+The library does not provide built-in thread or interrupt synchronisation.
+
+Concurrent access from an interrupt service routine and the main application requires appropriate platform-specific protection.
+
+The shared `count` variable must be protected against concurrent modification.
+
+The `volatile` keyword alone does not guarantee safe concurrent access.
+
+## 9. UART Application
+
+The library should support use in UART receive applications.
+
+A UART receive interrupt can insert incoming bytes into the ring buffer, while the main application retrieves and processes them.
+
+The buffer must be initialised before enabling the UART receive interrupt.
