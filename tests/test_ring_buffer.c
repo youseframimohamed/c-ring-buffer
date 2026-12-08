@@ -116,14 +116,129 @@ void test_count(void)
     printf("test_count: PASSED\n");
 }
 
+/*
+ * Test wrap-around behaviour.
+ */
+void test_wrap_around(void)
+{
+    RingBuffer rb;
+    uint8_t storage[3];
+    uint8_t data;
+
+    assert(rb_init(&rb, storage, 3) == true);
+
+    assert(rb_put(&rb, 10) == true);
+    assert(rb_put(&rb, 20) == true);
+    assert(rb_put(&rb, 30) == true);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 10);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 20);
+
+    assert(rb_put(&rb, 40) == true);
+    assert(rb_put(&rb, 50) == true);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 30);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 40);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 50);
+
+    assert(rb_is_empty(&rb) == true);
+
+    printf("test_wrap_around: PASSED\n");
+}
+
+/*
+ * Test repeated write and read operations.
+ */
+void test_repeated_operations(void)
+{
+    RingBuffer rb;
+    uint8_t storage[4];
+    uint8_t data;
+
+    assert(rb_init(&rb, storage, 4) == true);
+
+    for (uint8_t i = 0; i < 100; i++)
+    {
+        assert(rb_put(&rb, i) == true);
+        assert(rb_get(&rb, &data) == true);
+        assert(data == i);
+    }
+
+    assert(rb_count(&rb) == 0);
+    assert(rb_is_empty(&rb) == true);
+
+    printf("test_repeated_operations: PASSED\n");
+}
+
+/*
+ * Test a buffer with capacity of one byte.
+ */
+void test_single_capacity(void)
+{
+    RingBuffer rb;
+    uint8_t storage[1];
+    uint8_t data;
+
+    assert(rb_init(&rb, storage, 1) == true);
+
+    assert(rb_put(&rb, 100) == true);
+    assert(rb_is_full(&rb) == true);
+
+    assert(rb_put(&rb, 200) == false);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 100);
+
+    assert(rb_is_empty(&rb) == true);
+
+    printf("test_single_capacity: PASSED\n");
+}
+
+/*
+ * Test NULL pointer handling.
+ */
+void test_null_pointers(void)
+{
+    RingBuffer rb;
+    uint8_t storage[3];
+    uint8_t data;
+
+    assert(rb_init(&rb, storage, 3) == true);
+
+    assert(rb_put(NULL, 10) == false);
+
+    assert(rb_get(NULL, &data) == false);
+    assert(rb_get(&rb, NULL) == false);
+
+    assert(rb_is_empty(NULL) == false);
+    assert(rb_is_full(NULL) == false);
+
+    assert(rb_count(NULL) == 0);
+
+    printf("test_null_pointers: PASSED\n");
+}
+
 int main(void)
 {
-    printf("Running Ring Buffer Tests...\n\n");
+    printf("Running Ring Buffer Reliability Tests...\n\n");
 
     test_init();
     test_put_get();
     test_empty_full();
     test_count();
+
+    test_wrap_around();
+    test_repeated_operations();
+    test_single_capacity();
+    test_null_pointers();
 
     printf("\nAll tests passed successfully!\n");
 
