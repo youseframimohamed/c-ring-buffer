@@ -1,2 +1,4 @@
 *.exe
 *.o
+test_ring_buffer
+test_ring_buffer_sanitized

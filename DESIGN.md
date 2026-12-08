@@ -119,4 +119,4 @@ The implementation handles:
 - Attempts to read from an empty buffer.
 - Invalid operation arguments.
 
-The `rb_count()` function returns zero when given an invalid buffer pointer or an uninitialised buffer.
+The `rb_count()` function returns zero when given an invalid pointer or a buffer with an inconsistent internal state.

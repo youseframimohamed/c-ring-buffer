@@ -217,6 +217,16 @@ On Windows with MinGW:
 mingw32-make clean
 ```
 
+## Interrupt Safety
+
+The library does not provide built-in thread or interrupt synchronisation.
+
+Concurrent access between an ISR and the main application requires platform-specific critical-section protection because both `rb_put()` and `rb_get()` modify the shared `count` variable.
+
+The `volatile` keyword alone does not guarantee safe concurrent access.
+
+Platform critical-section functions must provide the appropriate compiler and CPU ordering guarantees for the target environment.
+
 ## API
 
 | Function | Description | Return value |
@@ -242,12 +252,30 @@ The project includes automated tests covering:
 - Repeated read and write operations.
 - Single-byte capacity.
 - NULL pointer handling.
+- Full buffer state when head equals tail.
+- Corrupted internal state handling.
+- 10,000 pseudo-random operations checked against a reference model.
 
-All eight test groups currently pass.
+All eleven test groups pass successfully.
 
 ## Design
 
 The implementation uses a fixed-size circular buffer with separate head and tail indices and a count variable to distinguish full and empty states.
+
+### Initialisation
+
+Declare the `RingBuffer` structure with zero initialisation before using it:
+
+```c
+RingBuffer rb = {0};
+uint8_t storage[8];
+
+rb_init(&rb, storage, sizeof(storage));
+```
+
+Zero initialisation ensures that the buffer pointer starts as `NULL` before `rb_init()` is called.
+
+The buffer must be successfully initialised before any other ring buffer operation is performed.
 
 For further implementation details, see [DESIGN.md](DESIGN.md).
 

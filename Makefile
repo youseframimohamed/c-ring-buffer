@@ -1,32 +1,37 @@
-# Compiler
 CC = gcc
-
-# Compiler flags
 CFLAGS = -Wall -Wextra -Werror -std=c99
-
-# Include directories
 INCLUDES = -Iinclude
 
-# Source files
 SRC = src/ring_buffer.c
 TEST_SRC = tests/test_ring_buffer.c
+HEADERS = include/ring_buffer.h
 
-# Executable
-TARGET = test_ring_buffer.exe
+ifeq ($(OS),Windows_NT)
+    TARGET = test_ring_buffer.exe
+    RUN = cmd /C $(TARGET)
+    CLEAN = cmd /C del /Q $(TARGET) 2>NUL
+else
+    TARGET = test_ring_buffer
+    RUN = ./$(TARGET)
+    CLEAN = rm -f $(TARGET) test_ring_buffer_sanitized
+endif
 
-# Default target
 all: $(TARGET)
 
-# Build test executable
-$(TARGET): $(SRC) $(TEST_SRC) include/ring_buffer.h
+$(TARGET): $(SRC) $(TEST_SRC) $(HEADERS)
 	$(CC) $(CFLAGS) $(INCLUDES) $(SRC) $(TEST_SRC) -o $(TARGET)
 
-# Run tests
 test: $(TARGET)
-	cmd /C $(TARGET)
+	$(RUN)
 
-# Remove generated files
+# Linux / WSL only
+sanitize:
+	$(CC) $(CFLAGS) -g -O1 -fsanitize=address,undefined \
+	    -fno-omit-frame-pointer $(INCLUDES) $(SRC) $(TEST_SRC) \
+	    -o test_ring_buffer_sanitized
+	./test_ring_buffer_sanitized
+
 clean:
-	cmd /C del /Q $(TARGET) 2>NUL
+	$(CLEAN)
 
-.PHONY: all test clean
+.PHONY: all test sanitize clean
