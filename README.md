@@ -34,19 +34,19 @@ The ring buffer uses two indices to manage data:
 The following diagram illustrates a buffer containing three bytes:
 
 ```text
- Index:    0    1    2    3    4    5    6    7
-         +----+----+----+----+----+----+----+----+
- Buffer: |    |    | D  | E  | F  |    |    |    |
-         +----+----+----+----+----+----+----+----+
-                    ^              ^
-                   tail           head
-                Next read      Next write
+Index:    0    1    2    3    4    5    6    7
+        +----+----+----+----+----+----+----+----+
+Buffer: |    |    | D  | E  | F  |    |    |    |
+        +----+----+----+----+----+----+----+----+
+                   ^              ^
+                  tail           head
+               Next read      Next write
 
- When an index reaches the end of the buffer,
- it wraps around to index 0.
+When an index reaches the end of the buffer,
+it wraps around to index 0.
 
- Index update:
- index = (index + 1) % capacity
+Index update:
+index = (index + 1) % capacity
 ```
 
 ## Usage
@@ -283,10 +283,73 @@ The project includes automated tests covering:
 
 All twelve test groups pass successfully.
 
+## Test Results
+
+### Windows (MinGW)
+
+Command:
+
+```powershell
+mingw32-make test
+```
+
+Results:
+
+```text
+Running Ring Buffer Reliability Tests...
+
+test_init: PASSED
+test_put_get: PASSED
+test_empty_full: PASSED
+test_count: PASSED
+test_wrap_around: PASSED
+test_repeated_operations: PASSED
+test_single_capacity: PASSED
+test_null_pointers: PASSED
+test_full_when_head_equals_tail: PASSED
+test_corrupted_state: PASSED
+test_random_operations_against_model: PASSED
+test_reject_policy_keeps_oldest_data: PASSED
+
+All 12 tests passed successfully!
+```
+
+### Linux (Ubuntu on WSL)
+
+Command:
+
+```bash
+make sanitize
+```
+
+Built with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Results:
+
+```text
+Running Ring Buffer Reliability Tests...
+
+test_init: PASSED
+test_put_get: PASSED
+test_empty_full: PASSED
+test_count: PASSED
+test_wrap_around: PASSED
+test_repeated_operations: PASSED
+test_single_capacity: PASSED
+test_null_pointers: PASSED
+test_full_when_head_equals_tail: PASSED
+test_corrupted_state: PASSED
+test_random_operations_against_model: PASSED
+test_reject_policy_keeps_oldest_data: PASSED
+
+All 12 tests passed successfully!
+```
+
+No AddressSanitizer or UndefinedBehaviorSanitizer errors were reported.
+
 ## Design
 
 The implementation uses a fixed-size circular buffer with separate head and tail indices and a count variable to distinguish full and empty states.
-
 
 For further implementation details, see [DESIGN.md](DESIGN.md).
 
