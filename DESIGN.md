@@ -18,6 +18,19 @@ The `RingBuffer` structure contains:
 - **tail:** Index of the next read position.
 - **count:** Number of currently stored bytes.
 
+### Initialisation
+
+A `RingBuffer` should be zero-initialised before `rb_init()` is called, ensuring that its fields start in a known state.
+
+```c
+RingBuffer rb = {0};
+uint8_t storage[8];
+
+rb_init(&rb, storage, sizeof(storage));
+```
+
+The buffer must be successfully initialised before any other ring buffer operation is performed.
+
 ## 3. Buffer Management
 
 The buffer follows FIFO (First In, First Out) behaviour.
@@ -27,6 +40,8 @@ The buffer follows FIFO (First In, First Out) behaviour.
 - Both indices wrap around when reaching the buffer capacity.
 - The count field distinguishes between empty and full states.
 - The implementation uses modulo arithmetic to manage circular indexing.
+
+Because the implementation uses a separate `count` variable to distinguish between full and empty states, all available storage positions can be used. No slot is sacrificed to distinguish these states.
 
 ## 4. Ring Buffer Visualisation
 
@@ -87,7 +102,10 @@ When using the current implementation between an ISR and the main application:
 - The main application must protect operations that access shared buffer state against interruption.
 - A critical section can temporarily disable the relevant interrupt while the main application performs a buffer operation.
 - The critical section must be implemented using platform-specific mechanisms.
+- Critical-section functions must provide the appropriate compiler memory barriers and CPU ordering guarantees.
 - All other concurrent access to the same buffer must also be appropriately protected.
+
+A single UART receive ISR may call `rb_put()` without its own critical section only when no other interrupt accessing the same buffer can pre-empt it, and the main application protects its own access appropriately.
 
 The `volatile` keyword alone does not guarantee atomicity, mutual exclusion, or safe concurrent access.
 
@@ -118,5 +136,8 @@ The implementation handles:
 - Attempts to write to a full buffer.
 - Attempts to read from an empty buffer.
 - Invalid operation arguments.
+- Corrupted internal state, including out-of-range indices and a count greater than the buffer capacity.
 
 The `rb_count()` function returns zero when given an invalid pointer or a buffer with an inconsistent internal state.
+
+The `rb_is_empty()` and `rb_is_full()` functions return `false` when given an invalid buffer. Therefore, a `false` result alone does not confirm that the buffer is valid.

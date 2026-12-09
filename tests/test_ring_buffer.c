@@ -356,6 +356,33 @@ void test_random_operations_against_model(void)
     printf("test_random_operations_against_model: PASSED\n");
 }
 
+/*
+ * Full-buffer policy: reject the new byte, never overwrite the oldest.
+ */
+void test_reject_policy_keeps_oldest_data(void)
+{
+    RingBuffer rb = {0};
+    uint8_t storage[2];
+    uint8_t data;
+
+    assert(rb_init(&rb, storage, sizeof(storage)) == true);
+    assert(rb_put(&rb, 11) == true);
+    assert(rb_put(&rb, 22) == true);
+
+    assert(rb_put(&rb, 33) == false);
+    assert(rb_put(&rb, 44) == false);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 11);
+
+    assert(rb_get(&rb, &data) == true);
+    assert(data == 22);
+
+    assert(rb_get(&rb, &data) == false);
+
+    printf("test_reject_policy_keeps_oldest_data: PASSED\n");
+}
+
 int main(void)
 {
     printf("Running Ring Buffer Reliability Tests...\n\n");
@@ -373,8 +400,9 @@ int main(void)
     test_full_when_head_equals_tail();
     test_corrupted_state();
     test_random_operations_against_model();
+    test_reject_policy_keeps_oldest_data();
 
-    printf("\nAll tests passed successfully!\n");
+    printf("\nAll 12 tests passed successfully!\n");
 
     return 0;
 }

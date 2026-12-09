@@ -49,6 +49,23 @@ The following diagram illustrates a buffer containing three bytes:
  index = (index + 1) % capacity
 ```
 
+## Usage
+
+### Initialisation
+
+Declare the `RingBuffer` structure with zero initialisation before using it:
+
+```c
+RingBuffer rb = {0};
+uint8_t storage[8];
+
+rb_init(&rb, storage, sizeof(storage));
+```
+
+Zero initialisation ensures that the buffer pointer starts as `NULL` before `rb_init()` is called.
+
+The buffer must be successfully initialised before any other ring buffer operation is performed.
+
 ## UART Receive Example
 
 A ring buffer can be used in embedded systems to handle UART reception efficiently.
@@ -132,6 +149,7 @@ void uart_process_received_data(void)
 - `process_byte()` represents application-specific data processing.
 - The critical section protects access to the shared buffer state.
 - The receive buffer must be initialised before enabling UART interrupts.
+- The ISR may call `rb_put()` without its own critical section only if no other interrupt using the same buffer can pre-empt it. The main application must still protect its access appropriately.
 
 This example illustrates the application flow. The critical-section implementation depends on the target microcontroller and platform.
 
@@ -203,6 +221,12 @@ On Windows with MinGW:
 mingw32-make test
 ```
 
+Run tests with AddressSanitizer and UndefinedBehaviorSanitizer on Linux or WSL:
+
+```bash
+make sanitize
+```
+
 ## Clean
 
 Remove generated executable files:
@@ -255,27 +279,14 @@ The project includes automated tests covering:
 - Full buffer state when head equals tail.
 - Corrupted internal state handling.
 - 10,000 pseudo-random operations checked against a reference model.
+- Rejection of new data when the buffer is full.
 
-All eleven test groups pass successfully.
+All twelve test groups pass successfully.
 
 ## Design
 
 The implementation uses a fixed-size circular buffer with separate head and tail indices and a count variable to distinguish full and empty states.
 
-### Initialisation
-
-Declare the `RingBuffer` structure with zero initialisation before using it:
-
-```c
-RingBuffer rb = {0};
-uint8_t storage[8];
-
-rb_init(&rb, storage, sizeof(storage));
-```
-
-Zero initialisation ensures that the buffer pointer starts as `NULL` before `rb_init()` is called.
-
-The buffer must be successfully initialised before any other ring buffer operation is performed.
 
 For further implementation details, see [DESIGN.md](DESIGN.md).
 
